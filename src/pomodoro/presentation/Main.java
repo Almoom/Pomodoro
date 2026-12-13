@@ -8,6 +8,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -45,6 +46,7 @@ public class Main {
     private String statusMessage;
     private final PomodoroApplication application = new PomodoroApplication();
     private Timer timer;
+    private ResetAllController resetAllController;
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new Main().show());
@@ -58,6 +60,8 @@ public class Main {
         frame.setLocationRelativeTo(null);
         frame.setContentPane(buildUi());
         timer = new Timer(1000, event -> tick());
+        resetAllController = new ResetAllController(
+                application, timer, this::confirmResetAll, this::refreshAfterResetAll);
         frame.setVisible(true);
     }
 
@@ -153,8 +157,22 @@ public class Main {
         reset.setContentAreaFilled(false);
         reset.setBorderPainted(false);
         reset.setFocusPainted(false);
-        reset.setAlignmentX(Component.CENTER_ALIGNMENT);
         reset.addActionListener(e -> resetTimer());
+
+        JButton resetAll = new JButton("Сбросить всё");
+        resetAll.setForeground(MUTED);
+        resetAll.setFont(new Font("SansSerif", Font.BOLD, 13));
+        resetAll.setContentAreaFilled(false);
+        resetAll.setBorderPainted(false);
+        resetAll.setFocusPainted(false);
+        resetAll.addActionListener(e -> resetAllController.execute());
+
+        JPanel resetActions = new JPanel(new GridLayout(1, 2, 4, 0));
+        resetActions.setOpaque(false);
+        resetActions.add(reset);
+        resetActions.add(resetAll);
+        resetActions.setMaximumSize(new Dimension(300, 32));
+        resetActions.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         center.add(Box.createVerticalStrut(18));
         center.add(modes);
@@ -171,7 +189,7 @@ public class Main {
         startButton.setPreferredSize(new Dimension(300, 52));
         center.add(startButton);
         center.add(Box.createVerticalStrut(6));
-        center.add(reset);
+        center.add(resetActions);
         root.add(center, BorderLayout.CENTER);
 
         JPanel footer = new JPanel(new BorderLayout());
@@ -272,6 +290,28 @@ public class Main {
     private void resetTimer() {
         timer.stop();
         application.reset(System.nanoTime());
+        boolean focus = application.state(System.nanoTime()).mode() == PomodoroMode.FOCUS;
+        updateMode(focus);
+        setStatus(focus ? "25 минут работы · 5 минут отдыха" : "Отложи дела и передохни");
+        updateTime();
+        frame.repaint();
+    }
+
+    private boolean confirmResetAll() {
+        Object[] options = {"Отмена", "Сбросить"};
+        int choice = JOptionPane.showOptionDialog(
+                frame,
+                "Обнулить итоги фокуса и отдыха и сбросить текущий таймер?",
+                "Общий сброс",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                options,
+                options[0]);
+        return choice == 1;
+    }
+
+    private void refreshAfterResetAll() {
         boolean focus = application.state(System.nanoTime()).mode() == PomodoroMode.FOCUS;
         updateMode(focus);
         setStatus(focus ? "25 минут работы · 5 минут отдыха" : "Отложи дела и передохни");

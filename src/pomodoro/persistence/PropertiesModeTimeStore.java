@@ -17,7 +17,7 @@ public final class PropertiesModeTimeStore {
         this(Paths.get(System.getProperty("user.home"), ".pomodoro-stats.properties"));
     }
 
-    PropertiesModeTimeStore(Path file) {
+    public PropertiesModeTimeStore(Path file) {
         this.file = file;
     }
 

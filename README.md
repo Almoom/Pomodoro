@@ -19,3 +19,11 @@ $sources = Get-ChildItem src -Recurse -Filter *.java | ForEach-Object { $_.FullN
 javac -d $classes $sources
 java -cp $classes pomodoro.presentation.Main
 ```
+
+## Тесты
+
+Для запуска автоматических тестов нужен JDK 17 и Maven:
+
+```powershell
+mvn test
+```

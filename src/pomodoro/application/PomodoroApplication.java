@@ -5,6 +5,7 @@ import pomodoro.domain.PomodoroTimer;
 import pomodoro.persistence.PropertiesModeTimeStore;
 
 import java.io.IOException;
+import java.util.Objects;
 
 public final class PomodoroApplication {
     private final PomodoroTimer timer;
@@ -13,7 +14,11 @@ public final class PomodoroApplication {
     private boolean persistenceLoadFailed;
 
     public PomodoroApplication() {
-        timeStore = new PropertiesModeTimeStore();
+        this(new PropertiesModeTimeStore());
+    }
+
+    public PomodoroApplication(PropertiesModeTimeStore timeStore) {
+        this.timeStore = Objects.requireNonNull(timeStore, "timeStore");
         PropertiesModeTimeStore.Totals totals;
         try {
             totals = timeStore.load();
@@ -57,6 +62,17 @@ public final class PomodoroApplication {
     public void reset(long nowNanos) {
         timer.reset(nowNanos);
         saveTotals(nowNanos);
+    }
+
+    public void resetAll() {
+        timer.resetAll();
+        persistenceLoadFailed = false;
+        try {
+            timeStore.save(0L, 0L);
+            persistenceError = null;
+        } catch (IOException exception) {
+            persistenceError = "Не удалось сохранить статистику";
+        }
     }
 
     public String persistenceError() {

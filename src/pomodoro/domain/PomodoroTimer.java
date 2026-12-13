@@ -95,6 +95,17 @@ public final class PomodoroTimer {
         remainingNanos = durationNanos(mode);
     }
 
+    public void resetAll() {
+        focusNanos = 0L;
+        breakNanos = 0L;
+        running = false;
+        paused = false;
+        remainingNanos = durationNanos(mode);
+        deadlineNanos = 0L;
+        runningSinceNanos = 0L;
+        pausedSinceNanos = 0L;
+    }
+
     public PomodoroMode tick(long nowNanos) {
         if (!running || deadlineNanos > nowNanos) {
             return null;
