@@ -38,9 +38,11 @@ public class Main {
     private JLabel modeLabel;
     private JLabel timeLabel;
     private JLabel statusLabel;
+    private JLabel totalsLabel;
     private JButton startButton;
     private JButton focusButton;
     private JButton breakButton;
+    private String statusMessage;
     private final PomodoroApplication application = new PomodoroApplication();
     private Timer timer;
 
@@ -101,12 +103,18 @@ public class Main {
         timeLabel.setForeground(Color.WHITE);
         timeLabel.setFont(new Font("SansSerif", Font.BOLD, 62));
         timeLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        updateTime();
 
-        statusLabel = new JLabel("25 минут работы · 5 минут отдыха");
+        statusLabel = new JLabel();
         statusLabel.setForeground(MUTED);
         statusLabel.setFont(new Font("SansSerif", Font.PLAIN, 13));
         statusLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        setStatus("25 минут работы · 5 минут отдыха");
+
+        totalsLabel = new JLabel();
+        totalsLabel.setForeground(MUTED);
+        totalsLabel.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        totalsLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        updateTime();
 
         JPanel clock = new JPanel(new GridBagLayout()) {
             @Override protected void paintComponent(Graphics graphics) {
@@ -156,7 +164,9 @@ public class Main {
         center.add(clock);
         center.add(Box.createVerticalStrut(2));
         center.add(statusLabel);
-        center.add(Box.createVerticalStrut(24));
+        center.add(Box.createVerticalStrut(6));
+        center.add(totalsLabel);
+        center.add(Box.createVerticalStrut(18));
         startButton.setMaximumSize(new Dimension(300, 52));
         startButton.setPreferredSize(new Dimension(300, 52));
         center.add(startButton);
@@ -198,7 +208,7 @@ public class Main {
         if (application.state(System.nanoTime()).isRunning()) return;
         application.selectMode(focus ? PomodoroMode.FOCUS : PomodoroMode.BREAK);
         updateMode(focus);
-        statusLabel.setText(focus ? "25 минут работы · 5 минут отдыха" : "Отложи дела и передохни");
+        setStatus(focus ? "25 минут работы · 5 минут отдыха" : "Отложи дела и передохни");
         updateTime();
         frame.repaint();
     }
@@ -224,34 +234,35 @@ public class Main {
         boolean wasRunning = application.state(nowNanos).isRunning();
         application.toggle(nowNanos);
         if (wasRunning) {
-            timer.stop();
             updateTime();
             startButton.setText("Продолжить");
-            statusLabel.setText("На паузе");
+            setStatus("На паузе");
         } else {
             timer.start();
             startButton.setText("Пауза");
-            statusLabel.setText(application.state(System.nanoTime()).mode() == PomodoroMode.FOCUS
+            setStatus(application.state(System.nanoTime()).mode() == PomodoroMode.FOCUS
                     ? "Сосредоточься на одном деле"
                     : "Отдохни перед следующим шагом");
         }
+        refreshPersistenceStatus();
         frame.repaint();
     }
 
     private void tick() {
         PomodoroMode finishedMode = application.tick(System.nanoTime());
         updateTime();
-        frame.repaint();
         if (finishedMode != null) {
             showCompletion(finishedMode);
         }
+        refreshPersistenceStatus();
+        frame.repaint();
     }
 
     private void showCompletion(PomodoroMode finishedMode) {
         timer.stop();
         PomodoroMode nextMode = application.state(System.nanoTime()).mode();
         updateMode(nextMode == PomodoroMode.FOCUS);
-        statusLabel.setText(finishedMode == PomodoroMode.FOCUS
+        setStatus(finishedMode == PomodoroMode.FOCUS
                 ? "Фокус окончен — пора отдохнуть."
                 : "Перерыв окончен — готов продолжить?");
         Toolkit.getDefaultToolkit().beep();
@@ -260,16 +271,40 @@ public class Main {
 
     private void resetTimer() {
         timer.stop();
-        application.reset();
+        application.reset(System.nanoTime());
         boolean focus = application.state(System.nanoTime()).mode() == PomodoroMode.FOCUS;
         updateMode(focus);
-        statusLabel.setText(focus ? "25 минут работы · 5 минут отдыха" : "Отложи дела и передохни");
+        setStatus(focus ? "25 минут работы · 5 минут отдыха" : "Отложи дела и передохни");
         updateTime();
         frame.repaint();
     }
 
+    private void setStatus(String message) {
+        statusMessage = message;
+        refreshPersistenceStatus();
+    }
+
+    private void refreshPersistenceStatus() {
+        String error = application.persistenceError();
+        statusLabel.setText(error != null ? error : statusMessage);
+    }
+
     private void updateTime() {
-        int secondsLeft = application.state(System.nanoTime()).secondsLeft();
+        PomodoroApplication.State state = application.state(System.nanoTime());
+        int secondsLeft = state.secondsLeft();
         timeLabel.setText(String.format("%02d:%02d", secondsLeft / 60, secondsLeft % 60));
+        if (totalsLabel != null) {
+            totalsLabel.setText(String.format(
+                    "<html>Фокус всего: %s<br>Перерыв всего: %s</html>",
+                    formatDuration(state.focusSeconds()),
+                    formatDuration(state.breakSeconds())));
+        }
+    }
+
+    private String formatDuration(long seconds) {
+        long hours = seconds / 3600;
+        long minutes = seconds / 60 % 60;
+        long remainingSeconds = seconds % 60;
+        return String.format("%02d:%02d:%02d", hours, minutes, remainingSeconds);
     }
 }
